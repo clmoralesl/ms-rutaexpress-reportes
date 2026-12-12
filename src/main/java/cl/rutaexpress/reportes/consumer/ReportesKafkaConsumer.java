@@ -35,11 +35,6 @@ public class ReportesKafkaConsumer {
         log.info("Evento recibido en motor analitico [topico={}, particion={}, offset={}, clave={}, envioId={}, estadoNuevo={}]",
                 record.topic(), record.partition(), record.offset(), clave, evento.envioId(), evento.estadoNuevo());
 
-        try {
-            reportesService.procesarEvento(evento);
-        } catch (Exception ex) {
-            log.error("Fallo al actualizar motor analitico de reportes para el envioId={}: {}",
-                    evento.envioId(), ex.getMessage(), ex);
-        }
+        reportesService.procesarEvento(evento);
     }
 }
