@@ -2,6 +2,7 @@ package cl.rutaexpress.reportes.service;
 
 import cl.rutaexpress.reportes.dto.*;
 import cl.rutaexpress.reportes.entity.RegistroAnaliticoEnvio;
+import cl.rutaexpress.reportes.repository.EventoProcesadoReporteRepository;
 import cl.rutaexpress.reportes.repository.RegistroAnaliticoEnvioRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,9 @@ class ReportesServiceTest {
     @Mock
     private RegistroAnaliticoEnvioRepository repository;
 
+    @Mock
+    private EventoProcesadoReporteRepository eventoProcesadoRepository;
+
     @Captor
     private ArgumentCaptor<RegistroAnaliticoEnvio> captor;
 
@@ -35,7 +39,7 @@ class ReportesServiceTest {
     @BeforeEach
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
-        service = new ReportesService(repository, meterRegistry);
+        service = new ReportesService(repository, eventoProcesadoRepository, meterRegistry);
     }
 
     @Test
@@ -106,7 +110,7 @@ class ReportesServiceTest {
         assertNotNull(resultado);
         assertEquals("ENTREGADO", resultado.getEstadoActual());
         assertNotNull(resultado.getLeadTimeHoras());
-        assertTrue(resultado.getLeadTimeHoras() >= 4.9 && resultado.getLeadTimeHoras() <= 5.1,
+        assertTrue(resultado.getLeadTimeHoras().doubleValue() >= 4.9 && resultado.getLeadTimeHoras().doubleValue() <= 5.1,
                 "El Lead Time debe ser de aproximadamente 5.0 horas");
     }
 
@@ -220,5 +224,46 @@ class ReportesServiceTest {
                 .counter()
                 .count();
         assertEquals(1.0, count);
+    }
+
+    @Test
+    void eventoSinEventoId_seRechazaSinEscribir() {
+        EventoEnvioKafkaDTO dto = new EventoEnvioKafkaDTO(null, 701L, "RE-102-701", null, "CREADO",
+                "op@rutaexpress.cl", "OPERADOR", LocalDateTime.now(), Map.of());
+        assertThrows(IllegalArgumentException.class, () -> service.procesarEvento(dto));
+        verify(repository, never()).save(any());
+        verify(eventoProcesadoRepository, never()).save(any());
+        assertEquals(1.0, meterRegistry.counter("reportes.eventos.rechazados", "motivo", "sin_evento_id").count());
+    }
+
+    @Test
+    void eventoYaProcesado_noModificaRegistro() {
+        UUID id = UUID.randomUUID();
+        when(eventoProcesadoRepository.existsById(id.toString())).thenReturn(true);
+        service.procesarEvento(new EventoEnvioKafkaDTO(id, 702L, "RE-102-702", "CREADO", "ENTREGADO",
+                "op@rutaexpress.cl", "OPERADOR", LocalDateTime.now(), Map.of()));
+        verify(repository, never()).save(any());
+        verify(eventoProcesadoRepository, never()).save(any());
+    }
+
+    @Test
+    void eventoInconsistente_seRegistraComoProcesado() {
+        UUID id = UUID.randomUUID();
+        RegistroAnaliticoEnvio existente = new RegistroAnaliticoEnvio(703L, "RE-102-703", "CREADO",
+                LocalDateTime.now().minusHours(1), null, null, null);
+        when(repository.findByEnvioId(703L)).thenReturn(Optional.of(existente));
+        service.procesarEvento(new EventoEnvioKafkaDTO(id, 703L, "RE-OTRO-703", "CREADO", "ACEPTADO",
+                "op@rutaexpress.cl", "OPERADOR", LocalDateTime.now(), Map.of()));
+        verify(repository, never()).save(any());
+        verify(eventoProcesadoRepository).save(argThat(e -> e.getId().equals(id.toString())));
+    }
+
+    @Test
+    void servicioLargo_seRecortaACien() {
+        when(repository.findByEnvioId(704L)).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        RegistroAnaliticoEnvio r = service.procesarEvento(new EventoEnvioKafkaDTO(UUID.randomUUID(), 704L,
+                "RE-102-704", null, "CREADO", null, null, LocalDateTime.now(), Map.of("servicio", "S".repeat(150))));
+        assertEquals(100, r.getServicioNombre().length());
     }
 }

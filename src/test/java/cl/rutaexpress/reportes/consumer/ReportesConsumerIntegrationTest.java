@@ -124,7 +124,7 @@ class ReportesConsumerIntegrationTest {
         assertNotNull(regEntregado, "El evento de entrega debe haber sido consumido con calculo de Lead Time");
         assertEquals("ENTREGADO", regEntregado.getEstadoActual());
         assertNotNull(regEntregado.getLeadTimeHoras());
-        assertTrue(regEntregado.getLeadTimeHoras() >= 2.8 && regEntregado.getLeadTimeHoras() <= 3.2,
+        assertTrue(regEntregado.getLeadTimeHoras().doubleValue() >= 2.8 && regEntregado.getLeadTimeHoras().doubleValue() <= 3.2,
                 "El Lead Time calculado debe ser de aproximadamente 3.0 horas");
 
         // 5. Validar impacto en el servicio de KPIs

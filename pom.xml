@@ -44,11 +44,36 @@
 			<artifactId>spring-kafka</artifactId>
 		</dependency>
 
-		<!-- Base de datos analitica local H2 -->
+		<!-- Driver Oracle Cloud -->
+		<dependency>
+			<groupId>com.oracle.database.jdbc</groupId>
+			<artifactId>ojdbc11</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+
+		<!-- Seguridad Oracle Autonomous DB Wallet (cwallet.sso) -->
+		<dependency>
+			<groupId>com.oracle.database.security</groupId>
+			<artifactId>oraclepki</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.oracle.database.security</groupId>
+			<artifactId>osdt_cert</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.oracle.database.security</groupId>
+			<artifactId>osdt_core</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+
+		<!-- Base de datos analitica local H2 para pruebas unitarias -->
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
 			<version>2.2.224</version>
+			<scope>test</scope>
 		</dependency>
 
 		<!-- Testing Spring Boot y Kafka -->

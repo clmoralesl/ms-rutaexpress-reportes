@@ -1,7 +1,9 @@
 package cl.rutaexpress.reportes.service;
 
 import cl.rutaexpress.reportes.dto.*;
+import cl.rutaexpress.reportes.entity.EventoProcesadoReporte;
 import cl.rutaexpress.reportes.entity.RegistroAnaliticoEnvio;
+import cl.rutaexpress.reportes.repository.EventoProcesadoReporteRepository;
 import cl.rutaexpress.reportes.repository.RegistroAnaliticoEnvioRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
@@ -22,10 +24,15 @@ public class ReportesService {
     private static final Logger log = LoggerFactory.getLogger(ReportesService.class);
 
     private final RegistroAnaliticoEnvioRepository repository;
+    private final EventoProcesadoReporteRepository eventoProcesadoRepository;
     private final MeterRegistry meterRegistry;
 
-    public ReportesService(RegistroAnaliticoEnvioRepository repository, MeterRegistry meterRegistry) {
+    public ReportesService(
+            RegistroAnaliticoEnvioRepository repository,
+            EventoProcesadoReporteRepository eventoProcesadoRepository,
+            MeterRegistry meterRegistry) {
         this.repository = repository;
+        this.eventoProcesadoRepository = eventoProcesadoRepository;
         this.meterRegistry = meterRegistry;
     }
 
@@ -35,47 +42,59 @@ public class ReportesService {
             log.warn("Se intento procesar un evento analitico invalido o sin envioId.");
             return null;
         }
-
-        Optional<RegistroAnaliticoEnvio> existenteOpt = repository.findByEnvioId(dto.envioId());
-        RegistroAnaliticoEnvio registro;
-
-        if (existenteOpt.isPresent()) {
-            RegistroAnaliticoEnvio existente = existenteOpt.get();
-            if (dto.codigoSeguimiento() != null && !dto.codigoSeguimiento().equals(existente.getCodigoSeguimiento())) {
-                log.warn("Evento analitico inconsistente: el envioId ya esta registrado con otro codigo de seguimiento. No se modifica el registro [envioId={}, codigoRegistrado={}, codigoRecibido={}]",
-                        dto.envioId(), existente.getCodigoSeguimiento(), limpiarParaLog(dto.codigoSeguimiento()));
-                meterRegistry.counter("reportes.eventos.inconsistentes", "tipo", "envio_id_con_otro_codigo").increment();
-                return existente;
-            }
-
-            registro = existente;
-            registro.actualizarTransicion(
-                    dto.estadoNuevo(),
-                    dto.timestamp(),
-                    dto.usuarioEmail(),
-                    dto.usuarioRol()
-            );
-        } else {
-            String servicio = extraerNombreServicio(dto.detalles());
-            registro = new RegistroAnaliticoEnvio(
-                    dto.envioId(),
-                    dto.codigoSeguimiento(),
-                    dto.estadoNuevo(),
-                    dto.timestamp(),
-                    servicio,
-                    dto.usuarioEmail(),
-                    dto.usuarioRol()
-            );
-            if ("ENTREGADO".equalsIgnoreCase(dto.estadoNuevo())) {
-                registro.actualizarTransicion(dto.estadoNuevo(), dto.timestamp(), dto.usuarioEmail(), dto.usuarioRol());
-            }
+        if (dto.eventoId() == null) {
+            meterRegistry.counter("reportes.eventos.rechazados", "motivo", "sin_evento_id").increment();
+            throw new IllegalArgumentException("Evento analitico sin eventoId [envioId=" + dto.envioId() + "]");
+        }
+        String eventoId = dto.eventoId().toString();
+        if (eventoProcesadoRepository.existsById(eventoId)) {
+            meterRegistry.counter("reportes.eventos.duplicados").increment();
+            log.info("Evento analitico ya procesado, se omite [eventoId={}, envioId={}]", eventoId, dto.envioId());
+            return repository.findByEnvioId(dto.envioId()).orElse(null);
         }
 
-        RegistroAnaliticoEnvio guardado = repository.save(registro);
-        log.info("Registro analitico actualizado [envioId={}, estadoActual={}, leadTimeHoras={}]",
-                guardado.getEnvioId(), guardado.getEstadoActual(), guardado.getLeadTimeHoras());
+        RegistroAnaliticoEnvio resultado;
+        Optional<RegistroAnaliticoEnvio> existenteOpt = repository.findByEnvioId(dto.envioId());
+        if (existenteOpt.isPresent()
+                && dto.codigoSeguimiento() != null
+                && !dto.codigoSeguimiento().equals(existenteOpt.get().getCodigoSeguimiento())) {
+            RegistroAnaliticoEnvio existente = existenteOpt.get();
+            log.warn("Evento analitico inconsistente: el envioId ya esta registrado con otro codigo de seguimiento. No se modifica el registro [envioId={}, codigoRegistrado={}, codigoRecibido={}]",
+                    dto.envioId(), existente.getCodigoSeguimiento(), limpiarParaLog(dto.codigoSeguimiento()));
+            meterRegistry.counter("reportes.eventos.inconsistentes", "tipo", "envio_id_con_otro_codigo").increment();
+            resultado = existente;
+        } else {
+            RegistroAnaliticoEnvio registro;
+            if (existenteOpt.isPresent()) {
+                registro = existenteOpt.get();
+                registro.actualizarTransicion(
+                        dto.estadoNuevo(),
+                        dto.timestamp(),
+                        dto.usuarioEmail(),
+                        dto.usuarioRol()
+                );
+            } else {
+                String servicio = extraerNombreServicio(dto.detalles());
+                registro = new RegistroAnaliticoEnvio(
+                        dto.envioId(),
+                        dto.codigoSeguimiento(),
+                        dto.estadoNuevo(),
+                        dto.timestamp(),
+                        servicio,
+                        dto.usuarioEmail(),
+                        dto.usuarioRol()
+                );
+                if ("ENTREGADO".equalsIgnoreCase(dto.estadoNuevo())) {
+                    registro.actualizarTransicion(dto.estadoNuevo(), dto.timestamp(), dto.usuarioEmail(), dto.usuarioRol());
+                }
+            }
+            resultado = repository.save(registro);
+            log.info("Registro analitico actualizado [envioId={}, estadoActual={}, leadTimeHoras={}]",
+                    resultado.getEnvioId(), resultado.getEstadoActual(), resultado.getLeadTimeHoras());
+        }
 
-        return guardado;
+        eventoProcesadoRepository.save(new EventoProcesadoReporte(eventoId, dto.envioId()));
+        return resultado;
     }
 
     private static String limpiarParaLog(String valor) {
@@ -214,15 +233,19 @@ public class ReportesService {
             return "Envio Estandar 24h";
         }
         if (detalles.containsKey("servicio")) {
-            return String.valueOf(detalles.get("servicio"));
+            return recortar(String.valueOf(detalles.get("servicio")), 100);
         }
         if (detalles.containsKey("nombreServicio")) {
-            return String.valueOf(detalles.get("nombreServicio"));
+            return recortar(String.valueOf(detalles.get("nombreServicio")), 100);
         }
         if (detalles.containsKey("tipoServicio")) {
-            return String.valueOf(detalles.get("tipoServicio"));
+            return recortar(String.valueOf(detalles.get("tipoServicio")), 100);
         }
         return "Envio Express 24h";
+    }
+
+    private static String recortar(String valor, int max) {
+        return (valor != null && valor.length() > max) ? valor.substring(0, max) : valor;
     }
 
     private Double redondear(Double valor, int decimales) {

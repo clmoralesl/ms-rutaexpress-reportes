@@ -37,7 +37,7 @@ public interface RegistroAnaliticoEnvioRepository extends JpaRepository<Registro
            "SUM(CASE WHEN r.estadoActual = 'ENTREGADO' THEN 1L ELSE 0L END), " +
            "SUM(CASE WHEN r.estadoActual = 'CANCELADO' THEN 1L ELSE 0L END) " +
            "FROM RegistroAnaliticoEnvio r " +
-           "WHERE r.ultimoOperadorEmail IS NOT NULL AND r.ultimoOperadorEmail <> '' " +
+           "WHERE r.ultimoOperadorEmail IS NOT NULL " +
            "GROUP BY r.ultimoOperadorEmail, r.ultimoOperadorRol")
     List<Object[]> metricasRendimientoOperadores();
 
