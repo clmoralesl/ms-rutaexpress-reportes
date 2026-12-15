@@ -105,7 +105,7 @@ public class ReportesService {
         LocalDateTime desde = calcularFechaDesde(rango);
 
         Double leadTimeRaw = repository.calcularLeadTimePromedioDesde(desde);
-        Double leadTimePromedio = (leadTimeRaw != null) ? redondear(leadTimeRaw, 2) : 0.0;
+        Double leadTimePromedio = (leadTimeRaw != null) ? redondear(leadTimeRaw, 2) : null;
 
         List<Object[]> estadosRaw = repository.contarPorEstadoDesde(desde);
         Map<String, Long> distribucion = new LinkedHashMap<>();
@@ -133,7 +133,8 @@ public class ReportesService {
                 + distribucion.getOrDefault("EN_BODEGA", 0L)
                 + distribucion.getOrDefault("EN_RUTA", 0L);
 
-        Double tasaCumplimiento = 100.0;
+        // Sin envios cerrados no hay tasa que informar: null, no 100 ni 0 (issue #150)
+        Double tasaCumplimiento = null;
         if ((entregados + cancelados) > 0) {
             double tasa = (entregados * 100.0) / (entregados + cancelados);
             tasaCumplimiento = redondear(tasa, 1);
