@@ -1,6 +1,8 @@
 package cl.rutaexpress.reportes.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
@@ -8,7 +10,6 @@ import java.time.LocalDateTime;
 @Table(
         name = "REGISTRO_ANALITICO_ENVIOS",
         indexes = {
-                @Index(name = "idx_analitico_envio_id", columnList = "envio_id"),
                 @Index(name = "idx_analitico_estado", columnList = "estado_actual"),
                 @Index(name = "idx_analitico_fecha_creacion", columnList = "fecha_creacion"),
                 @Index(name = "idx_analitico_operador", columnList = "ultimo_operador_email")
@@ -35,13 +36,13 @@ public class RegistroAnaliticoEnvio {
     @Column(name = "fecha_entrega")
     private LocalDateTime fechaEntrega;
 
-    @Column(name = "lead_time_horas")
-    private Double leadTimeHoras;
+    @Column(name = "lead_time_horas", precision = 10, scale = 2)
+    private BigDecimal leadTimeHoras;
 
     @Column(name = "servicio_nombre", length = 100)
     private String servicioNombre;
 
-    @Column(name = "ultimo_operador_email", length = 100)
+    @Column(name = "ultimo_operador_email", length = 254)
     private String ultimoOperadorEmail;
 
     @Column(name = "ultimo_operador_rol", length = 50)
@@ -66,8 +67,8 @@ public class RegistroAnaliticoEnvio {
         this.estadoActual = estadoActual;
         this.fechaCreacion = (fechaCreacion != null) ? fechaCreacion : LocalDateTime.now();
         this.servicioNombre = (servicioNombre != null && !servicioNombre.isBlank()) ? servicioNombre : "Envio Estandar 24h";
-        this.ultimoOperadorEmail = ultimoOperadorEmail;
-        this.ultimoOperadorRol = ultimoOperadorRol;
+        this.ultimoOperadorEmail = normalizar(ultimoOperadorEmail);
+        this.ultimoOperadorRol = normalizar(ultimoOperadorRol);
         this.ultimaActualizacion = LocalDateTime.now();
     }
 
@@ -78,20 +79,27 @@ public class RegistroAnaliticoEnvio {
             String operadorRol) {
         this.estadoActual = nuevoEstado;
         this.ultimaActualizacion = LocalDateTime.now();
-        if (operadorEmail != null && !operadorEmail.isBlank()) {
-            this.ultimoOperadorEmail = operadorEmail;
+        String email = normalizar(operadorEmail);
+        if (email != null) {
+            this.ultimoOperadorEmail = email;
         }
-        if (operadorRol != null && !operadorRol.isBlank()) {
-            this.ultimoOperadorRol = operadorRol;
+        String rol = normalizar(operadorRol);
+        if (rol != null) {
+            this.ultimoOperadorRol = rol;
         }
 
         if ("ENTREGADO".equalsIgnoreCase(nuevoEstado)) {
             this.fechaEntrega = (fechaEvento != null) ? fechaEvento : LocalDateTime.now();
             if (this.fechaCreacion != null) {
                 long minutos = Duration.between(this.fechaCreacion, this.fechaEntrega).toMinutes();
-                this.leadTimeHoras = Math.max(0.01, minutos / 60.0);
+                this.leadTimeHoras = BigDecimal.valueOf(Math.max(0.01, minutos / 60.0))
+                        .setScale(2, RoundingMode.HALF_UP);
             }
         }
+    }
+
+    private static String normalizar(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
     }
 
     public Long getId() {
@@ -118,7 +126,7 @@ public class RegistroAnaliticoEnvio {
         return fechaEntrega;
     }
 
-    public Double getLeadTimeHoras() {
+    public BigDecimal getLeadTimeHoras() {
         return leadTimeHoras;
     }
 
