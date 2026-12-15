@@ -38,6 +38,7 @@ Todos los endpoints estan redactados obligatoriamente en espanol bajo el patron 
 ### A. Resumen Ejecutivo de KPIs
 `GET /api/reportes/kpis?rango=ultimas24h`
 - **Filtro opcional `rango`:** `ultimas24h` (default), `ultimos7dias`, `ultimomes`, `historico`.
+- **Sin datos para calcular:** `leadTimePromedioHoras` es `null` si no hay entregas y `tasaCumplimiento` es `null` si no hay envios cerrados (entregados o cancelados).
 - **Respuesta (200 OK):**
 ```json
 {

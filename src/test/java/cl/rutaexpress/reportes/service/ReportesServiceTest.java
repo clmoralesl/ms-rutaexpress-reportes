@@ -148,6 +148,29 @@ class ReportesServiceTest {
     }
 
     @Test
+    @DisplayName("Obtener KPIs: sin envios cerrados no informa tasa ni lead time")
+    void kpisSinEnviosCerradosNoInformanTasaNiLeadTime() {
+        when(repository.calcularLeadTimePromedioDesde(any(LocalDateTime.class))).thenReturn(null);
+        when(repository.contarPorEstadoDesde(any(LocalDateTime.class)))
+                .thenReturn(List.<Object[]>of(new Object[]{"CREADO", 3L}));
+
+        KpisResumenResponse kpis = service.obtenerKpis("ultimas24h");
+
+        assertNull(kpis.tasaCumplimiento());
+        assertNull(kpis.leadTimePromedioHoras());
+        assertEquals(3L, kpis.totalEnvios());
+    }
+
+    @Test
+    @DisplayName("Obtener KPIs: con cancelados y sin entregados la tasa es 0")
+    void kpisConCanceladosYSinEntregadosInformanTasaCero() {
+        when(repository.contarPorEstadoDesde(any(LocalDateTime.class)))
+                .thenReturn(List.<Object[]>of(new Object[]{"CREADO", 1L}, new Object[]{"CANCELADO", 1L}));
+
+        assertEquals(0.0, service.obtenerKpis("historico").tasaCumplimiento());
+    }
+
+    @Test
     @DisplayName("Obtener Top Servicios: retorna ranking ordenado con porcentajes")
     void testObtenerTopServicios() {
         List<Object[]> ranking = new ArrayList<>();
