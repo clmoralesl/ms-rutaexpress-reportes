@@ -17,6 +17,8 @@ import java.time.LocalDateTime;
 )
 public class RegistroAnaliticoEnvio {
 
+    public static final String SERVICIO_NO_INFORMADO = "Servicio no informado";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -66,7 +68,7 @@ public class RegistroAnaliticoEnvio {
         this.codigoSeguimiento = codigoSeguimiento;
         this.estadoActual = estadoActual;
         this.fechaCreacion = (fechaCreacion != null) ? fechaCreacion : LocalDateTime.now();
-        this.servicioNombre = (servicioNombre != null && !servicioNombre.isBlank()) ? servicioNombre : "Envio Estandar 24h";
+        this.servicioNombre = (servicioNombre != null && !servicioNombre.isBlank()) ? servicioNombre : SERVICIO_NO_INFORMADO;
         this.ultimoOperadorEmail = normalizar(ultimoOperadorEmail);
         this.ultimoOperadorRol = normalizar(ultimoOperadorRol);
         this.ultimaActualizacion = LocalDateTime.now();

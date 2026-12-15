@@ -282,6 +282,25 @@ class ReportesServiceTest {
     }
 
     @Test
+    void eventoSinNombreDeServicio_noInventaUnServicio() {
+        Map<String, Object> nombreNulo = new java.util.HashMap<>();
+        nombreNulo.put("servicio", null);
+        List<Map<String, Object>> casos = new ArrayList<>();
+        casos.add(null);
+        casos.add(Map.of("servicioId", 2));
+        casos.add(Map.of("servicio", " "));
+        casos.add(nombreNulo);
+        when(repository.findByEnvioId(705L)).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        for (Map<String, Object> detalles : casos) {
+            RegistroAnaliticoEnvio r = service.procesarEvento(new EventoEnvioKafkaDTO(UUID.randomUUID(), 705L,
+                    "RE-705", null, "CREADO", null, null, LocalDateTime.now(), detalles));
+            assertEquals("Servicio no informado", r.getServicioNombre(), "detalles=" + detalles);
+        }
+    }
+
+    @Test
     void servicioLargo_seRecortaACien() {
         when(repository.findByEnvioId(704L)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));

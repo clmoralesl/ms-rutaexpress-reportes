@@ -230,19 +230,16 @@ public class ReportesService {
     }
 
     private String extraerNombreServicio(Map<String, Object> detalles) {
-        if (detalles == null) {
-            return "Envio Estandar 24h";
+        if (detalles != null) {
+            for (String campo : List.of("servicio", "nombreServicio", "tipoServicio")) {
+                Object valor = detalles.get(campo);
+                if (valor != null) {
+                    return recortar(valor.toString(), 100);
+                }
+            }
         }
-        if (detalles.containsKey("servicio")) {
-            return recortar(String.valueOf(detalles.get("servicio")), 100);
-        }
-        if (detalles.containsKey("nombreServicio")) {
-            return recortar(String.valueOf(detalles.get("nombreServicio")), 100);
-        }
-        if (detalles.containsKey("tipoServicio")) {
-            return recortar(String.valueOf(detalles.get("tipoServicio")), 100);
-        }
-        return "Envio Express 24h";
+        // Sin nombre, la entidad registra SERVICIO_NO_INFORMADO
+        return null;
     }
 
     private static String recortar(String valor, int max) {
